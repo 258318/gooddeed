@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+    <meta charset="UTF-8">
+    <title>LeanCloud 数据验证 (修正版)</title>
+    <!-- 引入 LeanCloud SDK -->
+    <script src="https://cdn.jsdelivr.net/npm/leancloud-storage@4.15.0/dist/av-min.js"></script>
+</head>
+<body>
+    <h1>数据测试控制台</h1>
+    <p>状态：<span id="status">等待操作...</span></p>
+    <button onclick="fetchData()">点击获取学生数据</button>
+    
+    <div id="result" style="margin-top: 20px; border: 1px solid #ccc; padding: 10px; background: #f9f9f9;">
+        数据将显示在这里
+    </div>
+
+    <script>
+        // 1. 初始化
+        // 为了防止报错，直接在函数外初始化，使用 window.AV
+        if (window.AV) {
+            window.AV.init({
+                appId: "onMVMqJ86pAH50Hd1NKY7frL-MdYXbMMI",       // 记得替换！
+                appKey: "oKr8aFXUAEXIwhpGMnfGsTx3",     // 记得替换！
+                serverURL: "https://onmvmqj8.api.lncldglobal.com"   // 如果是国际版，填 https://xxx.api.lncldglobal.com
+            });
+            document.getElementById('status').innerText = "SDK 加载成功，已初始化";
+        } else {
+            document.getElementById('status').innerText = "错误：LeanCloud SDK 未加载，请检查网络";
+        }
+
+        async function fetchData() {
+            const resultBox = document.getElementById('result');
+            resultBox.innerText = "正在请求数据...";
+            
+            try {
+                // 【修正点】直接使用 AV.Query，不要用 const Query = ...
+                const query = new AV.Query('student_data');
+                
+                query.limit(5); // 取前5条
+                const students = await query.find();
+
+                if (students.length === 0) {
+                    resultBox.innerText = "连接成功，但没有查到数据（请检查 LeanCloud 后台表名是否为 student_data）";
+                    return;
+                }
+
+                // 打印数据
+                let html = "<ul>";
+                students.forEach(student => {
+                    const data = student.attributes; 
+                    // 打印到控制台方便调试
+                    console.log("读取到一条数据:", data);
+                    html += `<li>姓名：<b>${data.name}</b> | 班级：${data.classTitle} | NFCID: ${data.NFCId}</li>`;
+                });
+                html += "</ul>";
+                resultBox.innerHTML = "<h3 style='color:green'>获取成功！</h3>" + html;
+
+            } catch (error) {
+                console.error(error);
+                // 这里专门捕捉 403 错误
+                if (error.message.includes('403') || error.error.includes('Forbidden')) {
+                    resultBox.innerHTML = `
+                        <h3 style='color:red'>连接失败 (403 Forbidden)</h3>
+                        <p>原因：你使用的是 LeanCloud 国内版，但没有绑定已备案的域名。</p>
+                        <p>解决方法：请切换到 <b>LeanCloud 国际版</b>，或者去买域名备案。</p>
+                        <p>详细报错: ${error.message}</p>
+                    `;
+                } else {
+                    resultBox.innerHTML = `<h3 style='color:red'>发生错误</h3><p>${error.message}</p>`;
+                }
+            }
+        }
+    </script>
+</body>
+</html>
